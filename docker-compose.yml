@@ -1,0 +1,70 @@
+﻿services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: notifier-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  producer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP: producer
+    container_name: notifier-producer
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_URL: "amqp://guest:guest@rabbitmq:5672"
+      PRODUCER_PORT: "${PRODUCER_PORT:-3000}"
+      IDEMPOTENCY_TTL_MS: "${IDEMPOTENCY_TTL_MS:-86400000}"
+    ports:
+      - "${PRODUCER_PORT:-3000}:3000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP: consumer
+    container_name: notifier-consumer
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_URL: "amqp://guest:guest@rabbitmq:5672"
+      IDEMPOTENCY_TTL_MS: "${IDEMPOTENCY_TTL_MS:-86400000}"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  telegram:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP: telegram
+    container_name: notifier-telegram
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_URL: "amqp://guest:guest@rabbitmq:5672"
+      TELEGRAM_DRY_RUN: "${TELEGRAM_DRY_RUN:-true}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      IDEMPOTENCY_TTL_MS: "${IDEMPOTENCY_TTL_MS:-86400000}"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
