@@ -33,6 +33,10 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
+Первый запуск не требует Telegram-бота: в `.env.example` включён `TELEGRAM_DRY_RUN=true`, поэтому Telegram-сервис только логирует отправку. Это удобно для проверки архитектуры без внешних секретов.
+
+Файл `.env` не коммитится в репозиторий. Токен Telegram-бота должен храниться только локально в `.env`.
+
 Producer API:
 
 ```text
@@ -83,15 +87,29 @@ Invoke-RestMethod `
 
 ## Реальная отправка в Telegram
 
-1. Создай бота через BotFather.
-2. Укажи токен в `.env`.
-3. Укажи реальный `chatId`.
-4. Поставь `TELEGRAM_DRY_RUN=false`.
+Для реальной отправки проверяющему нужно создать собственного Telegram-бота и заполнить локальный `.env`.
+
+1. Создай бота через `@BotFather` командой `/newbot`.
+2. Скопируй выданный token в `.env`.
+3. Открой созданного бота в Telegram и отправь ему `/start`.
+4. Получи `chatId` через Telegram Bot API.
+5. Поставь `TELEGRAM_DRY_RUN=false`.
 
 ```env
 TELEGRAM_DRY_RUN=false
 TELEGRAM_BOT_TOKEN=123456:your-token
 ```
+
+Получить `chatId` можно так:
+
+```powershell
+$token = "123456:your-token"
+Invoke-RestMethod "https://api.telegram.org/bot$token/getUpdates" | ConvertTo-Json -Depth 10
+```
+
+В ответе нужен `message.chat.id`. Его нужно передать в поле `chatId` при отправке события в Producer API.
+
+Не публикуй реальный token в GitHub, README, issues или чатах. Если token был раскрыт, перевыпусти его через `@BotFather` командой `/revoke`.
 
 Перезапусти сервисы:
 
